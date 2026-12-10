@@ -35,7 +35,7 @@ void printIntln(uint32_t n) {
 }
 
 void printFloatln(float n) {
-    char buffer[13];
+    char buffer[24];
     snprintf(buffer, sizeof(buffer), "%.4f\n", n);
     printString(buffer);
 }

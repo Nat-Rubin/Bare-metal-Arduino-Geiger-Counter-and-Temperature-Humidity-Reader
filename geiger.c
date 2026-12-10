@@ -12,6 +12,7 @@
 #include "externalInterrupt.h"
 #include "utils/sysTime.h"
 #include "utils/16x2_LCD.h"
+#include "utils/DHT22.h"
 
 #define SERIALPORT 9600
 #define DEBOUNCE_DELAY 50  // ms
@@ -22,6 +23,15 @@
 #define COUNT_COL 0
 #define SENSITIVITY_ROW 0
 #define SENSITIVITY_COL 13
+
+#define HUMIDITY_ROW 1
+#define HUMIDITY_COL 0
+#define TEMP_ROW 1
+#define TEMP_COL 8
+
+#define HT_INTERVAL_MS 60000
+
+void displayHandT(s16x2_LCD *lcd, sDHT22 *dht);
 
 const float sensitivityScaleArray[TOTAL_SENSITIVITIES] = {1.0, 2.0, 5.0, 10.0, 30.0, 60.0, 300.0};
 
@@ -70,6 +80,7 @@ int main(void) {
     cli();
     sysTime_init();
     UART_init(SERIALPORT);
+    DHT22_init(10);
     externalInterrupt_init(2);
 
     // Timer1
@@ -100,21 +111,21 @@ int main(void) {
     b1.lastChange = sysTime();
 
     s16x2_LCD lcd = LCD_init_4bMode(false, 8, 255, 7, 6, 5, 4, 3);
-    //LCD_write(&lcd, 1, 0, "Hello, World!");
+    sDHT22 dht = DHT22_getData();
+    displayHandT(&lcd, &dht);
     
     enum count currCountDisplay = e_cps;
     enum enumSensitivity sensitivity = e_1sec;
     uint32_t lastCps = 0;
     uint32_t microSieverts = 0;
     float cpsWithSensitivity = 0.0;
+    uint32_t HTCounter = 0;
     char countBuffer[12];
     char sensitivityBuffer[4];
 
     for (;;) {
         uint32_t currTime = sysTime();
-        // char buffer[10];
-        // snprintf(buffer, sizeof(buffer), "%lu", currTime);
-        // LCD_write(&lcd, 0, 0, buffer);
+        HTCounter = sysTime();
         
         if (currTime - last1SecCountTime >= 1000) {
             last1SecCountTime = currTime;
@@ -126,8 +137,6 @@ int main(void) {
                 lastSensitivityTimerCount = currTime;
                 lastCps = getCps();
                 resetCps();
-
-                // LCD_displayClear(&lcd);
             }
 
             cpsWithSensitivity = (float)lastCps / (sensitivityScaleArray[sensitivity]);
@@ -180,7 +189,27 @@ int main(void) {
             LCD_write(&lcd, SENSITIVITY_ROW, SENSITIVITY_COL, sensitivityBuffer);
         }
 
+        if (HTCounter >= HT_INTERVAL_MS) {
+            dht = DHT22_getData();
+            displayHandT(&lcd, &dht);
+        }
     }     
+}
+
+void displayHandT(s16x2_LCD *lcd, sDHT22 *dht) {
+    char hBuffer[16];
+    char tBuffer[16];
+    
+    snprintf(hBuffer, sizeof(hBuffer), "RH: %.1f%%", dht->humidity);
+    snprintf(tBuffer, sizeof(tBuffer), "T: %.1fc", dht->temp);
+    
+    printString("RH: ");
+    printFloatln(dht->humidity);
+    printString("T: ");
+    printFloatln(dht->temp);
+
+    LCD_write(lcd, HUMIDITY_ROW, HUMIDITY_COL, hBuffer);
+    LCD_write(lcd, TEMP_ROW, TEMP_COL, tBuffer);
 }
 
 ISR(INT0_vect) {
