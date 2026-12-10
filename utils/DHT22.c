@@ -20,6 +20,12 @@ static void pinModeSet(uint8_t pin, bool mode) {
         else            DDRB &= ~_BV(pin-8);
 }
 
+/**
+ * If pin mode is high and level is high, pin is set to high.
+ * If pin mode is high and level is low, pin is set to low.
+ * If pin mode is low and level is high, pull-up resistor is enabled.
+ * If pin mode is low and level is low, pin is input without pull-up resistor
+ */
 static void pinWrite(uint8_t pin, uint8_t level) {
     if (pin <= 7) {
         if (level)  PORTD |= _BV(pin);
@@ -36,7 +42,7 @@ static inline uint8_t pinRead(uint8_t pin) {
     return 0;
 }
 
-uint32_t readPulse(uint8_t pin, uint32_t maxDelayUs) {
+static uint32_t readPulse(uint8_t pin, uint32_t maxDelayUs) {
     uint32_t maxCycles = ((F_CPU / 1000000UL) * (maxDelayUs)) / 16UL;
     bool level = pinRead(pin);
     uint32_t count = 0;
@@ -50,24 +56,24 @@ uint32_t readPulse(uint8_t pin, uint32_t maxDelayUs) {
 }
 
 void DHT22_init(uint8_t _pin) {
-    /*
-        Host sends start signal - 1ms
-        Host pulls up and waits for sensor's response - 20-40us
-        Sensor sends response - 80us
-        Sensor pulls up, gets ready to output signal - 80us
-        Sensor outputs 0s and 1s
-            - each bit transmission starts with low-level that lasts 50us
-            - following signal length determines bit value
-                - 26-28us: 0
-                - 70us: 1
-        Sensor pulls low
-        RL pulls up, transmission ends
-    */
    
     pin = _pin;
     
 }
 
+/**
+ * Host sends start signal - 1ms
+ * Host pulls up and waits for sensor's response - 20-40us
+ * Sensor sends response - 80us
+ * Sensor pulls up, gets ready to output signal - 80us
+ * Sensor outputs 0s and 1s
+ *     - each bit transmission starts with low-level that lasts 50us
+ *     - following signal length determines bit value
+ *         - 26-28us: 0
+ *         - 70us: 1
+ * Sensor pulls low
+ * RL pulls up, transmission ends
+ */
 sDHT22 DHT22_getData() {
     sDHT22 error = {FLT_MAX, FLT_MAX};
     uint8_t data[5] = {0};

@@ -83,21 +83,10 @@ int main(void) {
     DHT22_init(10);
     externalInterrupt_init(2);
 
-    // Timer1
-    // TCCR1A = 0;
-    // TCCR1B = 0;
-    // TCNT1 = 0;
-    // OCR1A = 15624;
-    // TCCR1B |= _BV(WGM12);
-    // TCCR1B |= _BV(CS12) | _BV(CS10);
-    // TIMSK1 |= _BV(OCIE1A);
-
     DDRD &= ~_BV(DDD2);  // input, bit 2 is set to 0 (probably 0 by default)
-    // DDRB &= ~_BV(DDB2);
     DDRB &= ~_BV(DDB3);
     DDRB &= ~_BV(DDB4);
     PORTD &= ~_BV(PORTD2);
-    // PORTB &= ~_BV(PORTB2);
     PORTB |= _BV(PORTB3);
     PORTB |= _BV(PORTB4);
 
@@ -117,7 +106,6 @@ int main(void) {
     enum count currCountDisplay = e_cps;
     enum enumSensitivity sensitivity = e_1sec;
     uint32_t lastCps = 0;
-    uint32_t microSieverts = 0;
     float cpsWithSensitivity = 0.0;
     uint32_t HTCounter = 0;
     char countBuffer[12];
@@ -196,6 +184,15 @@ int main(void) {
     }     
 }
 
+/**
+ * @brief Displays DHT22 results
+ * 
+ * Displays the relative humidity and temperature (in celsius) retrieved from the DHT22 in DHT22_getData().
+ * DHT22_getData() is not called within displayHandT and must be called prior to calling this function.
+ * 
+ * @param lcd LCD onto which to display data
+ * @param dht DHT struct containing the data to display given from DHT22_getData()
+ */
 void displayHandT(s16x2_LCD *lcd, sDHT22 *dht) {
     char hBuffer[16];
     char tBuffer[16];
@@ -210,6 +207,33 @@ void displayHandT(s16x2_LCD *lcd, sDHT22 *dht) {
 
     LCD_write(lcd, HUMIDITY_ROW, HUMIDITY_COL, hBuffer);
     LCD_write(lcd, TEMP_ROW, TEMP_COL, tBuffer);
+}
+
+/**
+ * @brief Pressed Button functionality.
+ * 
+ * Checks if a Button has been pressed. Includes rebouncing.
+ * 
+ * @param b Button struct.
+ * @returns true if a press is detected through the port that the button is connected to.
+ */
+bool buttonPressed(Button *b) {
+    bool reading;
+    if (b->pin <= 7)
+        reading = !(PIND & _BV(b->pin));
+    else if (b->pin <= 14)
+        reading = !(PINB & _BV(b->pin - 8));
+    uint32_t currTime = sysTime();
+
+    if (reading != b->lastReading) {
+        b->lastReading = reading;
+        b->lastChange = currTime;
+    }
+    if (currTime - b->lastChange >= DEBOUNCE_DELAY && reading != b->stable) {
+        b->stable = reading;
+        return reading;
+    }
+    return false;
 }
 
 ISR(INT0_vect) {
@@ -237,23 +261,4 @@ uint32_t getTotalCount(void) {
         n = totalCounts;
     }
     return n;
-}
-
-bool buttonPressed(Button *b) {
-    bool reading;
-    if (b->pin <= 7)
-        reading = !(PIND & _BV(b->pin));
-    else if (b->pin <= 14)
-        reading = !(PINB & _BV(b->pin - 8));
-    uint32_t currTime = sysTime();
-
-    if (reading != b->lastReading) {
-        b->lastReading = reading;
-        b->lastChange = currTime;
-    }
-    if (currTime - b->lastChange >= DEBOUNCE_DELAY && reading != b->stable) {
-        b->stable = reading;
-        return reading;
-    }
-    return false;
 }

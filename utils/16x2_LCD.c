@@ -51,6 +51,8 @@ static void writeNibble(s16x2_LCD *lcd, uint8_t nibble) {
  * VO contrast tied to potentiometer
  * A backlight anonde, set to 1 (+5V)
  * K backlight cathode, set to 0 (GND)
+ * prw can be set to ground if only writing to LCD
+ * Any pin that is unused or set to ground should be set to a value greater than 13, reccommended 255 (uint8_t max)
  */
 
 s16x2_LCD LCD_init(bool is8BitMode,
@@ -114,6 +116,12 @@ void LCD_returnHome(s16x2_LCD *lcd) {
     _delay_ms(2);
 }
 
+/**
+ * isLeft !isShifted, 0000 0110: cursor moves right
+ * !isLeft !isShifted, 0000 0100: cursor moves left
+ * isLeft isShifted, 0000 0111: text shifts left
+ * !isLeft isShifted, 0000 0101: text shifts right
+ */
 void LCD_entryModeSet(s16x2_LCD *lcd, bool isLeft, bool isShifted) {
     lcd->functionPins &= ~(1<<RS);
     lcd->functionPins &= ~(1<<RW);
@@ -135,13 +143,13 @@ void LCD_displayOnOff(s16x2_LCD *lcd, bool isOn, bool isCursor, bool isCursorBli
     sendInstruction(lcd);
 }
 
-void LCD_cursorOrDisplayShift(s16x2_LCD *lcd, bool isSetCursor, bool isLeft) {
+void LCD_cursorOrDisplayShift(s16x2_LCD *lcd, bool isShiftCursorRight, bool isShiftDisplayRight) {
     lcd->functionPins &= ~(1<<RS);
     lcd->functionPins &= ~(1<<RW);
     lcd->dataPins = 0;
     lcd->dataPins |= (1<<DB4);
-    if (isSetCursor)    lcd->dataPins |= (1<<DB3);
-    if (isLeft)         lcd->dataPins |= (1<<DB2);
+    if (isShiftCursorRight)    lcd->dataPins |= (1<<DB3);
+    if (isShiftDisplayRight)         lcd->dataPins |= (1<<DB2);
     sendInstruction(lcd);
 }
 
@@ -156,6 +164,9 @@ void LCD_functionSet(s16x2_LCD *lcd, bool is2LineDisplay, bool hasMoreDots) {
     sendInstruction(lcd);
 }
 
+/**
+ * TODO: make sure it works and test
+ */
 void LCD_setCGRAMAddr(s16x2_LCD *lcd, uint8_t CGRAMAddr) {
     lcd->functionPins &= ~(1<<RS);
     lcd->functionPins &= ~(1<<RW);
@@ -173,6 +184,9 @@ void LCD_setCGRAMAddr(s16x2_LCD *lcd, uint8_t CGRAMAddr) {
     sendInstruction(lcd);
 }
 
+/**
+ * TODO: make sure it works and test
+ */
 void LCD_setDDRAMAddr(s16x2_LCD *lcd, uint8_t DDRAMAddr) {
     lcd->functionPins &= ~(1<<RS);
     lcd->functionPins &= ~(1<<RW);
@@ -191,7 +205,9 @@ void LCD_setDDRAMAddr(s16x2_LCD *lcd, uint8_t DDRAMAddr) {
     sendInstruction(lcd);
 }
 
-// TODO: implement
+/**
+ * TODO: implement
+*/
 void LCD_readBusyFlagAndAddress(s16x2_LCD *lcd, uint8_t AC) {
     lcd->functionPins &= ~(1<<RS);
     lcd->functionPins |= (1<<RW);
@@ -214,7 +230,7 @@ uint8_t LCD_readDataFromRAM(s16x2_LCD *lcd, uint8_t data) {
 
 // TODO: implement 4bit mode (upper bits first, shift lower bits to upper bits)
 // processorPins[0] = rs, processorPins[1] = rw, processorPins[2] = pen, needs to match with LCD_init;
-void sendInstruction(s16x2_LCD *lcd) {
+static void sendInstruction(s16x2_LCD *lcd) {
     pinWrite(lcd->processorPins[0], (lcd->functionPins >> RS) & 1);
     pinWrite(lcd->processorPins[1], (lcd->functionPins >> RW) & 1);
 
