@@ -11,4 +11,4 @@ The humidity and temperature are collected using the DHT22. They are displayed a
 
 For display, a 16x2 LCD is used. I2C implementation is not yet included.
 
-The project includes custom drivers for the display and the DHT22.
+The project includes custom firmware for the display and the DHT22.
